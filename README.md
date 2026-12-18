@@ -1,8 +1,41 @@
-# AI Camp OpenSearch RAG Agents Demo
+# OpenSearch ML Commons: RAG Agents Demo
+
+> **Hands-on workshop (AI Camp NYC, by Aiven)**
+> My working copy of the workshop demo. The code and the step-by-step guide below are by [Ryan O'Connor and Dima Kan at Aiven](https://github.com/ROConnor-Aiven/opensearch-ml-commons-demo), and the full commit history is kept.
+
+## About this project
+
+This demo builds RAG agents **inside OpenSearch** using ML Commons, with no separate agent framework. It shows how to:
+
+- register and deploy a **local embedding model** on OpenSearch ML nodes,
+- connect a **remote LLM** through an encrypted connector to an OpenAI-compatible gateway,
+- build a **deterministic RAG agent** with conversation memory and see how it handles out-of-domain questions,
+- stream new documents into the knowledge base from **Kafka** through a Kafka Connect sink, so the agent sees fresh data without re-indexing,
+- provision the infrastructure with **Terraform**.
+
+## What I did
+
+- I provisioned my own OpenSearch 3.8 and Kafka/Kafka Connect services on Aiven and configured the project against them.
+- I worked through the full flow: local model registration and inference, the remote LLM connector, the agent with memory, the demo UI, and live Kafka ingestion.
+
+## Skills practiced
+
+| Area | Specifics |
+|---|---|
+| Search-native AI | OpenSearch ML Commons, model registry and deployment, connectors, ML-native agents |
+| RAG | Dense-vector knowledge base, ingest pipelines, conversational memory |
+| Streaming data | Kafka producers, Kafka Connect → OpenSearch sink |
+| Cloud & IaC | Aiven managed services, Terraform, TLS, secrets kept out of the repo |
+
+---
+
+## Original project documentation
+
+## AI Camp OpenSearch RAG Agents Demo
 
 This project targets OpenSearch 3.8 and any Kafka version on Aiven.
 
-## Installation
+### Installation
 
 Prerequisites:
 
@@ -11,7 +44,7 @@ Prerequisites:
 - Access to a Kafka Service
 - Make an account on [Aiven](https://console.aiven.io/?utm_source=meetup&utm_medium=display&utm_campaign=fy27_aicamp&utm_content=ny_meetup).
 
-### Setting up OpenSearch and Kafka
+#### Setting up OpenSearch and Kafka
 
 You'll need an OpenSearch service, preferably Businesss-4 or Higher. If you are signing up for the first time, you'll likely be directed to the free tier of OpenSearch. To change to a Business (i.e. Multi-Node) plan, Click "Customize Plan and Cloud". This will also give more freedom to choose which Hyperscaler to run on. For this workshop, the choice does not matter, take your pick of Cloud/Region.
 
@@ -39,7 +72,7 @@ configuration with:
 python3 scripts/local_model.py selected
 ```
 
-## Local embedding model
+### Local embedding model
 
 **Note** - Local and Remote used from here on out refer to models run locally **on the OpenSearch cluster** vs models run on other providers. Nothing is running locally on the machine you are doing this workshop on. 
 
@@ -88,7 +121,7 @@ python3 scripts/local_model.py test --text "How does hybrid search work?"
 
 If you get `Memory Circuit Breaker is open, please check your resources!` you should be able to wait a minute and try again. If this does not work after a few tries, you can move up to a Business-8 plan which has larger nodes.
 
-## Configure the Aiven AI Gateway
+### Configure the Aiven AI Gateway
 
 The connector uses Aiven AI Gateway's OpenAI-compatible API with `inkling-2-mini`. There are other options available to choose from.
 
@@ -133,7 +166,7 @@ OpenSearch Dashboards shows both models responding: the local
 
 ![Local embedding and remote LLM models responding in OpenSearch Dashboards](img/local_and_remote_models.png)
 
-## Deterministic RAG agent
+### Deterministic RAG agent
 
 Build the small documentation knowledge base using the local embedding model:
 
@@ -156,7 +189,7 @@ python3 scripts/deterministic_agent.py ask \
 
 The demo returns the answer, source URL, memory ID, model name, and token usage.
 
-### Demo UI
+#### Demo UI
 
 The localhost-only UI calls the same registered agent while also comparing
 BM25, dense vector, and hybrid RRF retrieval for the submitted question:
@@ -185,7 +218,7 @@ that it does not know instead of inventing an answer:
 
 ![The agent refusing an out-of-domain weather question](img/agent_demo_question_out_of_domain.png)
 
-### A closer look at our agent config.
+#### A closer look at our agent config.
 If we now look at the deterministic_agent.py, we can see on line 69, we’re creating a specific type of agent, a conversational flow agent.
 
 In the [OpenSearch docs](https://docs.opensearch.org/latest/ml-commons-plugin/agents-tools/agents/index/ ) for it, it specifically defines it as having a fixed flow, in this case, query the Index we created, and then synthesize using the external model (inkling-2-mini): 
@@ -207,7 +240,7 @@ To get back to the deterministic agent, do the same:
 python3 scripts/deterministic_agent.py rebuild
 ```
 
-## Adding Streamed Data to Our Dataset.
+### Adding Streamed Data to Our Dataset.
 
 The cool thing about what we've set up so far, is that everything is handled by OpenSearch, including generating the embeddings for the data. This means anything that can write to opensearch, can write to our Index, and be added to the data that our agent has access to in real time. 
 
@@ -226,7 +259,7 @@ Create a topic for us to use in Kafka. Manage Stream -> Topics -> Create Topic.
 
 Leave the rest as default.
 
-### Setting up the Kafka Connector
+#### Setting up the Kafka Connector
 
 Now we need to set up the kafka connector to read from out `talk-docs` topic and write into the OpenSearch Index. In the Aiven Console, go to the Connect service -> Connectors on the side bar -> Create New Connector.
 
@@ -251,7 +284,7 @@ Choose the **Opensearch sink** and get started. Rather than fill out individual 
 
 You should be able to see the Green Lights, and Status = Running.
 
-### Pushing Data into Kafka
+#### Pushing Data into Kafka
 
 Now we're going to push some data into our kafka topic:
 
@@ -259,7 +292,7 @@ Now we're going to push some data into our kafka topic:
 python3 scripts/kafka_ingestion.py
 ```
 
-### Testing the Results.
+#### Testing the Results.
 
 If that ran successfully, we should be able to see it in our Kafka Topic. In the Kafka Service:
 1. Manage Stream -> Topics (Left Sidebar)
@@ -289,7 +322,7 @@ Lastly, we can head back to our local webUI for the agent at http://127.0.0.1:80
 
 Now you might wonder why we want our opensearch advisor to know about the weather in Austria and Germany, the simple answer is because it's a demo. Feel free to replace the data in `data/daily_status.json` and `data/opensearch-docs.json` with anything else.
 
-## TLS
+### TLS
 
 The Aiven endpoint currently presents a certificate trusted by the operating
 system's standard CA store, so no custom `OPENSEARCH_CA_CERT` is required.
